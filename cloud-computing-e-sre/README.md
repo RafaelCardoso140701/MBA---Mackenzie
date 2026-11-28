@@ -8,6 +8,12 @@ Atividades práticas da disciplina **Cloud Computing e SRE** do MBA em Engenhari
 |---|---|---|
 | [Campanha personalizada com Amazon SageMaker](lab-sagemaker-aws/) | SageMaker Unified Studio, Athena, Glue Data Catalog, Redshift, PySpark, XGBoost, Amazon Bedrock e HTML/CSS | Explorar e integrar dados, compartilhar um produto de dados e desenvolver uma campanha de marketing baseada em análises e previsões. |
 
+## Atividades acadêmicas
+
+| Atividade | Conteúdo |
+|---|---|
+| [Leitura crítica sobre SRE e valor na nuvem](leitura-critica-sre/) | Análise do artigo da McKinsey (2025), engenharia de plataformas, SLOs, SLIs, error budgets e avaliação crítica de evidências. |
+
 ## Conteúdo do laboratório
 
 O material inclui consultas SQL, um notebook de integração de dados, um notebook de previsão de vendas, funções auxiliares em Python e uma campanha HTML.
