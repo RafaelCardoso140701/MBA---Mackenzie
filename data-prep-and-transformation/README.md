@@ -8,6 +8,7 @@ Disciplina do MBA em Engenharia de Dados (Mackenzie) — Prof. Luciano Gillieron
 | 2 | Engenharia reversa do modelo transacional, formas normais, restrições e modelagem em documento | [`Aula02_Pratica_Modelagem_Olist.ipynb`](Aula02_Pratica_Modelagem_Olist.ipynb) |
 | 3 | Pedido como documento (continuação) e modelagem analítica: estrela, snowflake, wide table e Data Vault | [`Aula03_Pratica_NoSQL_Estrela_Olist.ipynb`](Aula03_Pratica_NoSQL_Estrela_Olist.ipynb) |
 | 4 | Limpeza e padronização: do bronze ao silver | [`Aula04_Pratica_Limpeza_Silver_Olist.ipynb`](Aula04_Pratica_Limpeza_Silver_Olist.ipynb) |
+| 5 | Transformação e enriquecimento: da silver à gold, série temporal e OBT | [`Aula05_Pratica_Silver_Gold_OBT_Olist.ipynb`](Aula05_Pratica_Silver_Gold_OBT_Olist.ipynb) |
 
 ## Aula 1 · Diagnóstico das fontes transacionais da Olist
 
@@ -168,3 +169,40 @@ Construção da camada **silver** a partir dos CSVs públicos da Olist (camada b
 
 - Qual avaliação vale para o pedido quando há mais de uma com notas diferentes (primeira, última ou média)?
 - Nos 1.359 pedidos coletados antes da aprovação: a aprovação é gravada com atraso ou a "coleta" registra a emissão da etiqueta?
+
+## Aula 5 · Da silver à gold: enriquecimento, série temporal e OBT
+
+**Notebook:** [`Aula05_Pratica_Silver_Gold_OBT_Olist.ipynb`](Aula05_Pratica_Silver_Gold_OBT_Olist.ipynb)
+
+A partir das tabelas silver, construção da camada **gold**: mudança de grão do item para o pedido sem perder informação (listas de *structs*), colunas derivadas de prazo, enriquecimento com distância e feriados, análise da série temporal de pedidos e a **OBT** (*One Big Table*) com uma linha por pedido.
+
+**Stack:** Python · DuckDB · pandas · matplotlib · statsmodels · Google Colab
+
+### Tabelas gold geradas
+
+| Tabela | Grão | Linhas | Conteúdo |
+|---|---|---:|---|
+| `pedido_itens` | Um pedido com itens | 98.666 | Lista completa de itens, categorias e resumos (vendedor e categoria principais) |
+| `pedido_avaliacao` | Um pedido avaliado | 98.673 | Lista de avaliações e a nota respondida mais recentemente |
+| `pedido_prazo` | Um pedido entregue com data | 96.470 | Prazo real, prazo prometido, atraso e `flag_atrasado` |
+| `pedido_distancia` | Um pedido com itens | 98.666 | Distância cliente → vendedor principal (haversine sobre a coordenada mediana do CEP) |
+| `pedido_pagamentos` | Um pedido pago | 99.440 | Lista de pagamentos e resumos |
+| `obt_pedidos` | Um pedido | 99.441 | 42 colunas, sem nenhum item, pagamento ou avaliação perdido |
+
+A OBT passou nos sete testes: uma linha por pedido, nenhum pedido perdido, valor igual ao de `silver_items` (R$ 13.591.643,70) e as listas devolvendo exatamente 112.650 itens, 103.886 pagamentos e 99.224 avaliações.
+
+### Principais achados
+
+| Achado | Evidência |
+|---|---|
+| A decisão de grão afeta poucos pedidos | 9,9% dos pedidos têm mais de um item, mas só 1,3% mais de um vendedor e 0,8% mais de uma categoria |
+| O atraso explica a nota ruim | Atrasados: nota média 2,27 e 62,4% de notas 1 ou 2. No prazo: 4,29 e 9,3%. O efeito é o mesmo em todas as grandes categorias |
+| A promessa de prazo é folgada, mas não protege as entregas longas | Prazo real médio de 12,5 dias contra 24,4 prometidos; os atrasos sobem de 4,5% (até 100 km) para 12,0% (acima de 2.000 km) |
+| Feriados vendem menos, mas menos do que a média simples sugere | 117,8 contra 164,0 pedidos por dia, em parte porque a maioria dos feriados cai em 2017, quando a Olist era menor. Contra a semana anterior, a maioria fica entre −23% e −41%; o Dia do Trabalho fica acima |
+| Black Friday | 24/11/2017 teve 1.176 pedidos, e os quatro dias seguintes completam o top 5 |
+| Bordas da série | Novembro de 2016 vazio, zero pedidos de 01 a 04/01/2017 e queda artificial depois de 22/08/2018 (fim da extração). Período recomendado: 01/01/2017 a 22/08/2018 |
+| Sazonalidade semanal | Segunda é o dia mais forte (16.074 pedidos) e sábado o mais fraco (10.774) |
+
+### Vazamento
+
+Para prever, no momento da compra, se o cliente dará nota 1 ou 2, ficam fora do modelo a nota e as avaliações, o status, as datas de aprovação, coleta e entrega, as flags derivadas delas e, principalmente, `prazo_real_dias`, `atraso_dias` e `flag_atrasado`, as variáveis que mais explicam a nota. O prazo prometido pode ser usado, porque aparece para o cliente na compra.
