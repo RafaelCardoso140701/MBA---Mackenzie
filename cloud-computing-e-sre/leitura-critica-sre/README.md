@@ -2,6 +2,8 @@
 
 MBA | Cloud Computing e SRE | 27/11/2026
 
+**Entrega:** [Atividade_SRE_Valor_na_Nuvem.pdf](Atividade_SRE_Valor_na_Nuvem.pdf) (2 páginas)
+
 ## 1. O problema
 
 Segundo a McKinsey (2025, p. 1–2), apenas 10% das transformações em nuvem atingem todo o valor esperado. A causa não é a tecnologia, e sim o modelo operacional: processos manuais, aprovações por chamados e pouca integração entre desenvolvimento, operações e infraestrutura.
