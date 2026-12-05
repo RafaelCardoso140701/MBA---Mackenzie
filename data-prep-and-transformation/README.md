@@ -9,6 +9,8 @@ Disciplina do MBA em Engenharia de Dados (Mackenzie) — Prof. Luciano Gillieron
 | 3 | Pedido como documento (continuação) e modelagem analítica: estrela, snowflake, wide table e Data Vault | [`Aula03_Pratica_NoSQL_Estrela_Olist.ipynb`](Aula03_Pratica_NoSQL_Estrela_Olist.ipynb) |
 | 4 | Limpeza e padronização: do bronze ao silver | [`Aula04_Pratica_Limpeza_Silver_Olist.ipynb`](Aula04_Pratica_Limpeza_Silver_Olist.ipynb) |
 | 5 | Transformação e enriquecimento: da silver à gold, série temporal e OBT | [`Aula05_Pratica_Silver_Gold_OBT_Olist.ipynb`](Aula05_Pratica_Silver_Gold_OBT_Olist.ipynb) |
+| 6 | Texto e dados semiestruturados: JSON aninhado, comentários viram colunas e LLM como extrator | [`Aula06_Pratica_Texto_Semiestruturado_Olist.ipynb`](Aula06_Pratica_Texto_Semiestruturado_Olist.ipynb) |
+| 7 | Pipeline e qualidade: ordem das etapas, idempotência, carga incremental, testes com severidade e quarentena | [`Aula07_Pratica_Pipeline_Qualidade_Olist.ipynb`](Aula07_Pratica_Pipeline_Qualidade_Olist.ipynb) |
 
 ## Aula 1 · Diagnóstico das fontes transacionais da Olist
 
@@ -206,3 +208,50 @@ A OBT passou nos sete testes: uma linha por pedido, nenhum pedido perdido, valor
 ### Vazamento
 
 Para prever, no momento da compra, se o cliente dará nota 1 ou 2, ficam fora do modelo a nota e as avaliações, o status, as datas de aprovação, coleta e entrega, as flags derivadas delas e, principalmente, `prazo_real_dias`, `atraso_dias` e `flag_atrasado`, as variáveis que mais explicam a nota. O prazo prometido pode ser usado, porque aparece para o cliente na compra.
+
+## Aula 6 · Texto e semiestruturado: comentários viram colunas
+
+**Notebook:** [`Aula06_Pratica_Texto_Semiestruturado_Olist.ipynb`](Aula06_Pratica_Texto_Semiestruturado_Olist.ipynb)
+
+Os comentários das avaliações, que estavam como texto livre dentro da OBT, viram colunas de tema por palavra-chave. Cada regra é medida contra um fato (o atraso pela data prometida) e refinada. A aula também cobre JSON aninhado (`read_json_auto`, `unnest`) e um LLM usado como extrator de campos.
+
+**Stack:** Python · DuckDB · pandas · regex · Google Colab
+
+### Principais achados
+
+| Achado | Evidência |
+|---|---|
+| Os comentários não representam os clientes | 41,3% das 99.224 avaliações têm comentário, mas 76,5% das notas 1 comentam, contra 35,8% das notas 5. Os insatisfeitos também escrevem o dobro (99,9 × 51,9 caracteres) |
+| Palavra-chave não entende sentido | "ainda não utilizei, mas a entrega foi ótima" virou problema de entrega; `\bcade` casou com "cadeira" |
+| A regra se mede contra um fato | Entrega v1: precisão 40,5% e cobertura 54,5%. A v2 sobe a precisão para 47,9% e perde só 1,9 ponto de cobertura |
+| Regra mais estreita também erra | A v2 de produto deixou de marcar "veio cor e tamanho diferente" e "produto em falta" |
+| O texto confirma a relação entre atraso e nota | Pedidos que reclamam da entrega: nota 1,89 e 48,0% atrasados. Os demais: nota 4,00 e 5,1% atrasados |
+| LLM tem mais cobertura | Em 20 comentários, a regra marcou 3 problemas de entrega e o LLM marcou 7, incluindo os 3 da regra |
+
+### Decisões
+
+- **Tema nulo, e não falso, no pedido sem comentário** (58.614 pedidos). Com falso, a taxa de problema de entrega cairia de 12,2% para 5,0% só pela troca do denominador.
+- **Vazamento:** `tem_comentario` e os temas só existem depois da avaliação; não servem para prever a nota na compra.
+
+## Aula 7 · Pipeline e qualidade: do notebook a um processo que roda de novo sem erro
+
+**Notebook:** [`Aula07_Pratica_Pipeline_Qualidade_Olist.ipynb`](Aula07_Pratica_Pipeline_Qualidade_Olist.ipynb)
+
+As transformações deixam de depender de alguém rodar as células na ordem: etapas com dependências declaradas (DAG com `graphlib`), cargas idempotentes com chave primária, carga incremental por marca d'água, testes gravados numa tabela com severidade, quarentena de linhas inválidas e publicação da OBT só quando nenhum teste de erro falha.
+
+**Stack:** Python · DuckDB · pandas · graphlib · Google Colab
+
+### Principais achados
+
+| Exercício | Resultado |
+|---|---|
+| Idempotência | `INSERT` rodado duas vezes dobrou a base (225.300 linhas, R$ 27,2 mi) sem nenhum erro. Com a chave `(order_id, order_item_id)` e `INSERT OR REPLACE`, ficou igual à silver: 112.650 linhas e R$ 13.591.643,70 |
+| Testes na OBT | Os cinco testes de erro passaram; o aviso registrou os 8 pedidos `delivered` sem data de entrega. O pipeline pode seguir |
+| Carga incremental | Quatro cargas (86.617 + 6.292 + 6.512 + 20) somam os 99.441 pedidos. Repetir a carga de setembro não traz nada, porque a marca d'água já passou |
+| Quarentena | Lote de 15 linhas: 9 válidas e 6 na quarentena, com o motivo. As válidas já existiam e foram substituídas, sem duplicar |
+
+### Decisões
+
+- **A marca d'água pela data da compra não vê atualizações:** um pedido que muda de status ou recebe a data de entrega fica para trás. Como 95,5% das entregas acontecem em até 30 dias e 99,7% em até 60, uma janela de reprocessamento de 60 dias cobriria quase todas.
+- **Quarentena quando as linhas são independentes; rejeitar o lote** quando o problema indica que ele inteiro é suspeito (esquema diferente, arquivo truncado, proporção de inválidas acima de um limite).
+- **A quarentena é idempotente:** cada linha leva o identificador do lote, e a carga apaga e regrava só aquele lote.
